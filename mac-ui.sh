@@ -73,7 +73,7 @@ install_all() {
   set -e
   echo 5;  echo "# Instalando pacotes necessários..."
   # sassc e libxml2-utils: o instalador do tema pediria a senha no terminal se faltassem
-  sudo -A apt-get install -y git gnome-tweaks gnome-shell-extension-manager gnome-shell-extensions sassc libxml2-utils curl fonts-inter
+  sudo -A apt-get install -y git gnome-tweaks gnome-shell-extension-manager gnome-shell-extensions sassc libxml2-utils curl fonts-inter imagemagick
   if has spot; then
     echo 15; echo "# Instalando Ulauncher..."
     sudo -A add-apt-repository -y ppa:agornostal/ulauncher
@@ -118,6 +118,13 @@ install_all() {
   gsettings set org.gnome.desktop.background picture-uri "$uri"
   gsettings set org.gnome.desktop.background picture-uri-dark "$uri"
 
+  echo 82; echo "# Preparando fundo estilo Launchpad..."
+  # a tela de apps (Windows 2x) ganha o papel de parede em vidro e acompanha as trocas dele
+  mkdir -p "$HOME/.local/bin" "$HOME/.config/autostart"
+  install -m 755 "$HERE/launchpad-bg.sh" "$HOME/.local/bin/mac-ui-launchpad"
+  printf '[Desktop Entry]\nType=Application\nName=mac-ui Launchpad\nExec=%s --watch\nNoDisplay=true\n' \
+    "$HOME/.local/bin/mac-ui-launchpad" >"$HOME/.config/autostart/mac-ui-launchpad.desktop"
+
   if has firefox; then echo 85; echo "# Aplicando tema do Firefox..."; "$SRC/WhiteSur-gtk-theme/tweaks.sh" -f; fi
   if has boot; then echo 88; echo "# Colocando a maçã no boot..."; sudo -A "$HERE/apple-logos.sh"; fi
   if has gdm; then echo 90; echo "# Aplicando tela de login..."; sudo -A "$SRC/WhiteSur-gtk-theme/tweaks.sh" -g; fi
@@ -136,11 +143,16 @@ install_all() {
   echo 95; echo "# Ativando tema da barra do topo..."
   # extensão recém-instalada só é reconhecida depois de reiniciar o GNOME
   if gnome-extensions enable user-theme@gnome-shell-extensions.gcampax.github.com; then
+    gsettings set org.gnome.shell.extensions.user-theme name ''   # força recarregar o tema
     gsettings set org.gnome.shell.extensions.user-theme name "WhiteSur-$V"
   else
     touch "$SRC/.shell-pending"
   fi
   gnome-extensions enable "$lm" || touch "$SRC/.shell-pending"
+
+  # o tema da barra já está definido: gera o fundo e deixa o vigia rodando (sem prender a barra de progresso)
+  pkill -f "[m]ac-ui-launchpad --watch" || true
+  setsid -f "$HOME/.local/bin/mac-ui-launchpad" --watch >/dev/null 2>&1
   echo 100; echo "# Concluído!"
 }
 
